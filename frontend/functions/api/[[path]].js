@@ -2,7 +2,7 @@ const ALLOWED_RETAILERS = new Set(["Woolworths", "Coles", "Aldi"]);
 const CORS_ORIGIN = "https://grocr.pages.dev";
 const json = (data, status = 200, headers = {}) => new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", ...headers } });
 const fail = (status, detail) => json({ detail }, status);
-const b64u = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/=/g, "").replace(/\\+/g, "-").replace(/\\//g, "_");
+const b64u = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
 const unb64u = (s) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)), c => c.charCodeAt(0));
 const enc = new TextEncoder();
 const dec = new TextDecoder();
@@ -89,7 +89,7 @@ async function getList(db,userId) {
 }
 async function handle(req, env) {
   if(!env.DB || !env.JWT_SECRET) return fail(503,"Grocr API is not configured");
-  const url=new URL(req.url), path=url.pathname.replace(/\\/+$/,"") || "/";
+  const url=new URL(req.url), path=url.pathname.replace(/\/+$/,"") || "/";
   const method=req.method.toUpperCase(), db=env.DB;
   if(path==="/health" && method==="GET") {
     await db.prepare("SELECT 1").first();
@@ -99,7 +99,7 @@ async function handle(req, env) {
     const data=await req.json().catch(()=>null);
     if(!data || typeof data.email!=="string" || typeof data.password!=="string") return fail(422,"Email and password are required");
     const email=data.email.trim().toLowerCase(), password=data.password;
-    if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) return fail(422,"Enter a valid email address");
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail(422,"Enter a valid email address");
     if(password.length<10 || password.length>128) return fail(422,"Password must be between 10 and 128 characters");
     if(path.endsWith("register")) {
       const existing=await db.prepare("SELECT id FROM users WHERE email=?").bind(email).first();
@@ -155,7 +155,7 @@ async function handle(req, env) {
     const form=await req.formData(), file=form.get("file");
     if(!file || typeof file.text!=="function" || !String(file.name||"").toLowerCase().endsWith(".csv"))return fail(400,"Upload a CSV file");
     if(file.size>5*1024*1024)return fail(413,"CSV file exceeds the 5 MB limit");
-    const raw=(await file.text()).replace(/^\\uFEFF/,""), rows=parseCsv(raw);
+    const raw=(await file.text()).replace(/^\uFEFF/,""), rows=parseCsv(raw);
     if(!rows.length || !["name","retailer","price"].every(k=>Object.hasOwn(rows[0],k)))return fail(400,"CSV requires name, retailer and price columns");
     const counts={products_created:0,listings_created:0,prices_added:0,rows_skipped:0};
     for(const row of rows){
@@ -172,7 +172,7 @@ async function handle(req, env) {
     }
     return json(counts);
   }
-  let m=path.match(/^\\/api\\/products\\/(\\d+)\\/history$/);
+  let m=path.match(/^\/api\/products\/(\d+)\/history$/);
   if(m && method==="GET") {
     const p=await db.prepare("SELECT id FROM products WHERE id=?").bind(Number(m[1])).first();if(!p)return fail(404,"Product not found");
     const r=await db.prepare("SELECT l.retailer,o.price,o.was_price,o.verified,o.source,o.observed_at FROM listings l JOIN price_observations o ON o.listing_id=l.id WHERE l.product_id=? ORDER BY o.observed_at").bind(p.id).all();
@@ -188,7 +188,7 @@ async function handle(req, env) {
     const list=await getList(db,user.id);await db.prepare("INSERT INTO basket_items(list_id,product_id,quantity) VALUES(?,?,?) ON CONFLICT(list_id,product_id) DO UPDATE SET quantity=excluded.quantity").bind(list,d.product_id,d.quantity||1).run();return json({ok:true});
   }
   if(path==="/api/basket" && method==="DELETE") {const list=await getList(db,user.id);await db.prepare("DELETE FROM basket_items WHERE list_id=?").bind(list).run();return json({ok:true});}
-  m=path.match(/^\\/api\\/basket\\/(\\d+)$/);
+  m=path.match(/^\/api\/basket\/(\d+)$/);
   if(m && method==="DELETE"){const list=await getList(db,user.id);await db.prepare("DELETE FROM basket_items WHERE id=? AND list_id=?").bind(Number(m[1]),list).run();return json({ok:true});}
   if(path==="/api/basket/optimise" && method==="POST") {
     const list=await getList(db,user.id),rows=await db.prepare("SELECT b.product_id,b.quantity FROM basket_items b WHERE b.list_id=?").bind(list).all(),items=[];
@@ -207,7 +207,7 @@ async function handle(req, env) {
     if(!(await db.prepare("SELECT id FROM products WHERE id=?").bind(d.product_id).first()))return fail(404,"Product not found");
     await db.prepare("INSERT INTO watchlist_items(user_id,product_id,target_price) VALUES(?,?,?) ON CONFLICT(user_id,product_id) DO UPDATE SET target_price=excluded.target_price").bind(user.id,d.product_id,num(d.target_price)).run();return json({ok:true});
   }
-  m=path.match(/^\\/api\\/watchlist\\/(\\d+)$/);
+  m=path.match(/^\/api\/watchlist\/(\d+)$/);
   if(m&&method==="DELETE"){await db.prepare("DELETE FROM watchlist_items WHERE id=? AND user_id=?").bind(Number(m[1]),user.id).run();return json({ok:true});}
   return fail(404,"Not found");
 }
