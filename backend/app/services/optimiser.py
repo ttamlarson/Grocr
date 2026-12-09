@@ -1,9 +1,11 @@
 def optimise(items, store_penalty=0.0):
-    retailers = list(dict.fromkeys(
+    retailers = ["Woolworths", "Coles", "Aldi"]
+    retailers.extend(
         retailer
         for item in items
         for retailer in item.get("prices", {})
-    ))
+        if retailer not in retailers
+    )
     totals = {retailer: 0.0 for retailer in retailers}
     coverage = {retailer: True for retailer in retailers}
     chosen = []
