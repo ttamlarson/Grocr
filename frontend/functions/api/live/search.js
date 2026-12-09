@@ -40,7 +40,7 @@ export async function onRequest({request,env}){
  if(!env.APIFY_TOKEN)return reply({detail:"Live pricing is not configured. Add APIFY_TOKEN in Cloudflare Pages."},503);
  const term=(new URL(request.url).searchParams.get("q")||"").trim().replace(/\\s+/g," ");
  if(term.length<2||term.length>80)return reply({detail:"Search term must be between 2 and 80 characters"},422);
- const cacheKey=term.toLocaleLowerCase("en-AU");
+ const cacheKey="v2:"+term.toLocaleLowerCase("en-AU");
  const cached=await env.DB.prepare("SELECT payload,fetched_at FROM live_search_cache WHERE query_key=?").bind(cacheKey).first();
  const cacheAge=cached?Date.now()-Date.parse(cached.fetched_at):Infinity;
  const cachedResults=cached?JSON.parse(cached.payload):null;

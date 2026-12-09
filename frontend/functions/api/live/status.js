@@ -62,7 +62,7 @@ export async function onRequest({request,env}){
  if(!dr.ok)return reply({detail:"Search completed, but results could not be downloaded."},502);
  const raw=await dr.json().catch(()=>null);
  if(!Array.isArray(raw))return reply({detail:"Apify returned an unexpected results format."},502);
- const results=normalize(raw),fetchedAt=new Date().toISOString(),key=term.toLocaleLowerCase("en-AU");
+ const results=normalize(raw),fetchedAt=new Date().toISOString(),key="v2:"+term.toLocaleLowerCase("en-AU");
  await env.DB.prepare("INSERT INTO live_search_cache(query_key,payload,fetched_at) VALUES(?,?,?) ON CONFLICT(query_key) DO UPDATE SET payload=excluded.payload,fetched_at=excluded.fetched_at").bind(key,JSON.stringify(results),fetchedAt).run();
  return reply({status:"SUCCEEDED",query:term,source:"Apify Serenido AU Supermarket Prices",fetched_at:fetchedAt,cached:false,results});
 }
