@@ -63,6 +63,10 @@ Retailer values must be exactly `Woolworths` or `Coles`. Prices are AUD. `verifi
 - Split-basket travel penalty applies for each additional retailer/store. The current optimiser assumes one selected store per retailer; detailed branch-level route planning is not included.
 - The `verified` flag records the importer's assertion. The system does not independently verify retailer source authenticity.
 
+## Retailer connector status
+
+The provider-neutral connector contracts and authenticated `GET /api/connectors/status` endpoint are available. Woolworths and Coles remain disabled until an authorised feed is configured. See [docs-RETAILER-INTEGRATIONS.md](docs-RETAILER-INTEGRATIONS.md). CSV/manual import remains available.
+
 ## API overview
 
 - `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`
