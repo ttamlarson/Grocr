@@ -14,6 +14,7 @@ from .security import hash_password, verify_password, create_token
 from .config import settings
 from .services.pricing import unit_price, is_fresh
 from .services.optimiser import optimise
+from .connectors import connector_statuses
 
 app=FastAPI(title='Grocr API',version='3.0.0',description='Australian grocery price intelligence API. Retailer data must come from authorised sources.')
 app.add_middleware(CORSMiddleware,allow_origins=settings.cors_origins,allow_credentials=False,allow_methods=['*'],allow_headers=['*'])
@@ -39,6 +40,21 @@ def health(db:Session=Depends(get_db)):
     from sqlalchemy import text
     db.execute(text('SELECT 1'))
     return {'status':'ok','version':'3.0.0','database':'connected'}
+@app.get('/api/connectors/status')
+def connectors_status(user:User=Depends(current_user)):
+    """Report retailer feed readiness without attempting external access."""
+    return [
+        {
+            'retailer': item.retailer,
+            'state': item.state,
+            'enabled': item.enabled,
+            'authorised_source_configured': item.authorised_source_configured,
+            'last_successful_sync': item.last_successful_sync.isoformat() if item.last_successful_sync else None,
+            'message': item.message,
+        }
+        for item in connector_statuses()
+    ]
+
 @app.post('/api/auth/register')
 def register(data:AuthIn,db:Session=Depends(get_db)):
     email=data.email.lower()
