@@ -33,10 +33,24 @@ export async function onRequest({request,env}){
  if(!response.ok)return reply({detail:"Could not retrieve Apify search status (HTTP "+response.status+")."},502);
  const payload=await response.json().catch(()=>null),run=payload?.data||payload;
  if(!run?.status)return reply({detail:"Apify returned an invalid run status."},502);
- if(["READY","RUNNING","TIMING-OUT"].includes(run.status))return reply({status:run.status,results:[]},202);
+ if(!["SUCCEEDED","FAILED","ABORTED","TIMED-OUT"].includes(run.status)){
+  if(run.defaultDatasetId){
+   const partialResponse=await fetch("https://api.apify.com/v2/datasets/"+encodeURIComponent(run.defaultDatasetId)+"/items?clean=true&format=json&limit=12",{
+    headers:{authorization:"Bearer "+env.APIFY_TOKEN,accept:"application/json"}
+   });
+   if(partialResponse.ok){
+    const partialRaw=await partialResponse.json().catch(()=>null);
+    if(Array.isArray(partialRaw)&&partialRaw.length){
+     const partialResults=normalize(partialRaw);
+     return reply({status:run.status,partial:true,results:partialResults,source:"Apify Serenido AU Supermarket Prices"},202);
+    }
+   }
+  }
+  return reply({status:run.status,results:[]},202);
+ }
  if(run.status!=="SUCCEEDED")return reply({detail:"The supermarket search did not complete ("+run.status+"). Try again."},502);
  if(!run.defaultDatasetId)return reply({detail:"Apify completed without a result dataset."},502);
- const dr=await fetch("https://api.apify.com/v2/datasets/"+encodeURIComponent(run.defaultDatasetId)+"/items?clean=true&format=json",{headers:{authorization:"Bearer "+env.APIFY_TOKEN,accept:"application/json"}});
+ const dr=await fetch("https://api.apify.com/v2/datasets/"+encodeURIComponent(run.defaultDatasetId)+"/items?clean=true&format=json&limit=12",{headers:{authorization:"Bearer "+env.APIFY_TOKEN,accept:"application/json"}});
  if(!dr.ok)return reply({detail:"Search completed, but results could not be downloaded."},502);
  const raw=await dr.json().catch(()=>null);
  if(!Array.isArray(raw))return reply({detail:"Apify returned an unexpected results format."},502);
