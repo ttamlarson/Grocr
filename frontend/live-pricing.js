@@ -83,7 +83,7 @@
       const rows = data.results || [];
       const meta = document.createElement("p");
       meta.className = "muted";
-      meta.textContent = "Source: " + data.source +  (data.fetched_at ? " · Retrieved " + new Date(data.fetched_at).toLocaleString("en-AU") : "") + (data.cached ? (data.stale ? " · saved prices, refreshing" : " · cached for 30 minutes") : " · live request");
+      const counts=data.diagnostics?.provider_store_counts;\n      const countNote=counts ? " · Provider rows — Coles "+counts.Coles+", Woolworths "+counts.Woolworths+", Aldi "+counts.Aldi+", other "+counts.Other : "";\n      meta.textContent = "Source: " + data.source +  (data.fetched_at ? " · Retrieved " + new Date(data.fetched_at).toLocaleString("en-AU") : "") + (data.cached ? (data.stale ? " · saved prices, refreshing" : " · cached for 30 minutes") : " · live request") + countNote;
       output.replaceChildren(meta);
       renderRows(rows, output);
       output.prepend(meta);
