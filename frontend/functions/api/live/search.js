@@ -11,13 +11,21 @@ async function authenticated(request,secret,db){
 }
 const reply=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"private, no-store"}});
 function normalize(raw){
- const allowed=new Set(["Woolworths","Coles","ALDI","Aldi"]);
- return raw.filter(x=>x&&allowed.has(x.store)&&typeof x.name==="string"&&Number(x.price)>0).map(x=>({
-  retailer:x.store==="ALDI"?"Aldi":x.store,name:x.name,brand:x.brand||null,size:x.size||null,price:Number(x.price),
-  was_price:Number(x.wasPrice)>0?Number(x.wasPrice):null,on_special:Boolean(x.onSpecial),special_label:x.specialLabel||null,
-  unit_price:Number.isFinite(Number(x.pricePerUnit))?Number(x.pricePerUnit):null,unit:x.perUnit||null,
-  unit_price_text:x.unitPriceText||null,barcode:x.barcode||null,available:x.available??null,product_url:x.productUrl||null
- }));
+ const canonicalStore=value=>{
+  const s=String(value||"").trim().toLowerCase().replace(/[^a-z]/g,"");
+  if(s==="aldi"||s.includes("aldiaustralia"))return "Aldi";
+  if(s==="coles"||s.includes("coles"))return "Coles";
+  if(s==="woolworths"||s.includes("woolworth"))return "Woolworths";
+  return null;
+ };
+ if(!Array.isArray(raw))return [];
+ return raw.map(x=>{
+  if(!x||typeof x.name!=="string")return null;
+  const retailer=canonicalStore(x.store??x.retailer??x.supermarket??x.chain);
+  const price=Number(x.price);
+  if(!retailer||!(price>0))return null;
+  return {retailer,name:x.name,brand:x.brand||null,size:x.size||null,price,was_price:Number(x.wasPrice??x.was_price)>0?Number(x.wasPrice??x.was_price):null,on_special:Boolean(x.onSpecial??x.on_special),special_label:x.specialLabel||x.special_label||null,unit_price:Number.isFinite(Number(x.pricePerUnit??x.price_per_unit))?Number(x.pricePerUnit??x.price_per_unit):null,unit:x.perUnit||x.unit||null,unit_price_text:x.unitPriceText||x.unit_price_text||null,barcode:x.barcode||null,available:x.available??null,product_url:x.productUrl||x.product_url||null};
+ }).filter(Boolean);
 }
 async function getDataset(env,datasetId){
  const response=await fetch("https://api.apify.com/v2/datasets/"+encodeURIComponent(datasetId)+"/items?clean=true&format=json",{headers:{authorization:"Bearer "+env.APIFY_TOKEN,accept:"application/json"}});
@@ -44,7 +52,7 @@ export async function onRequest({request,env}){
  try{
   upstream=await fetch("https://api.apify.com/v2/acts/serenido~au-supermarket-prices/runs?waitForFinish=0&timeout=180&memory=512",{
    method:"POST",headers:{"content-type":"application/json",accept:"application/json",authorization:"Bearer "+env.APIFY_TOKEN},
-   body:JSON.stringify({searchTerms:[term],maxItemsPerStore:4,sortBy:"unit_price_low"})
+   body:JSON.stringify({searchTerms:[term],includeColes:true,includeWoolworths:true,includeAldi:true,maxItemsPerStore:4,sortBy:"unit_price_low"})
   });
  }catch{return reply({detail:"Live pricing provider could not be reached. Try again shortly."},502);}
  if(!upstream.ok){
