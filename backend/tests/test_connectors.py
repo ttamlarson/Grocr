@@ -11,13 +11,13 @@ from app.connectors import (
 
 def test_both_retailers_are_disabled_until_authorised_feed_exists():
     statuses = connector_statuses()
-    assert [item.retailer for item in statuses] == ["Woolworths", "Coles"]
+    assert [item.retailer for item in statuses] == ["Woolworths", "Coles", "Aldi"]
     assert all(item.enabled is False for item in statuses)
     assert all(item.authorised_source_configured is False for item in statuses)
     assert all(item.state == "not_configured" for item in statuses)
 
 
-@pytest.mark.parametrize("retailer", ["Woolworths", "Coles"])
+@pytest.mark.parametrize("retailer", ["Woolworths", "Coles", "Aldi"])
 def test_disabled_connector_never_attempts_live_access(retailer):
     connector = get_connector(retailer)
     with pytest.raises(ConnectorUnavailableError, match="no authorised feed"):
@@ -26,9 +26,16 @@ def test_disabled_connector_never_attempts_live_access(retailer):
         connector.fetch_prices()
 
 
+def test_aldi_is_a_supported_disabled_retailer():
+    status = get_connector("Aldi").status()
+    assert status.retailer == "Aldi"
+    assert status.state == "not_configured"
+    assert status.enabled is False
+
+
 def test_unknown_retailer_is_rejected():
-    with pytest.raises(ValueError, match="Woolworths or Coles"):
-        get_connector("Aldi")
+    with pytest.raises(ValueError, match="Woolworths, Coles or Aldi"):
+        get_connector("IGA")
 
 
 def test_product_contract_requires_identity():

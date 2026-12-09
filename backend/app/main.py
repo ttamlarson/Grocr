@@ -86,7 +86,7 @@ def create_product(data:ProductIn,db:Session=Depends(get_db),user:User=Depends(c
     p=Product(**data.model_dump()); db.add(p); db.commit(); db.refresh(p); return product_json(db,p)
 @app.post('/api/listings')
 def create_listing(data:ListingIn,db:Session=Depends(get_db),user:User=Depends(current_user)):
-    if data.retailer not in ('Woolworths','Coles'): raise HTTPException(400,'Retailer must be Woolworths or Coles')
+    if data.retailer not in ('Woolworths','Coles','Aldi'): raise HTTPException(400,'Retailer must be Woolworths, Coles or Aldi')
     if not db.get(Product,data.product_id): raise HTTPException(404,'Product not found')
     l=Listing(**data.model_dump()); db.add(l)
     try: db.commit()
@@ -117,7 +117,7 @@ async def import_csv(file:UploadFile=File(...),db:Session=Depends(get_db),user:U
             retailer=(row.get('retailer') or '').strip()
             name=(row.get('name') or '').strip()
             price=float(row.get('price') or '')
-            if retailer not in ('Woolworths','Coles') or not name or not (0 < price <= 100000):
+            if retailer not in ('Woolworths','Coles','Aldi') or not name or not (0 < price <= 100000):
                 raise ValueError('Invalid retailer, name or price')
             barcode=(row.get('barcode') or '').strip() or None
             retailer_pid=(row.get('retailer_product_id') or '').strip() or None
@@ -208,4 +208,4 @@ def unwatch(item_id:int,db:Session=Depends(get_db),user:User=Depends(current_use
 def dashboard(db:Session=Depends(get_db),user:User=Depends(current_user)):
     products_count=db.query(Product).count(); listings_count=db.query(Listing).count(); obs_count=db.query(PriceObservation).count()
     verified=db.query(PriceObservation).filter_by(verified=True).count()
-    return {'products':products_count,'listings':listings_count,'observations':obs_count,'verified_observations':verified,'watchlist_items':db.query(WatchlistItem).filter_by(user_id=user.id).count(),'data_note':'Only fresh observations are used in basket optimisation. Live retailer feeds are not configured.'}
+    return {'products':products_count,'listings':listings_count,'observations':obs_count,'verified_observations':verified,'watchlist_items':db.query(WatchlistItem).filter_by(user_id=user.id).count(),'data_note':'Only fresh observations are used in basket optimisation. Live retailer feeds are not configured. Retailer availability depends on imported or authorised data.'}

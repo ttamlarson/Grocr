@@ -1,10 +1,10 @@
 # Grocr V3
 
-A full-stack Australian grocery price intelligence PWA for Woolworths and Coles. V3 provides account-based access, a shared product/listing catalogue, price observations and history, CSV ingestion, personal shopping baskets, watchlists, unit-price calculations and a freshness-aware basket optimiser.
+A full-stack Australian grocery price intelligence PWA for Woolworths, Coles and Aldi. V3 provides account-based access, a shared product/listing catalogue, price observations and history, CSV ingestion, personal shopping baskets, watchlists, unit-price calculations and a freshness-aware basket optimiser.
 
 ## Important retailer-data limitation
 
-No live Woolworths or Coles connector is activated. The connector interfaces are intentionally inactive until an authorised API/feed or permitted data arrangement is available. Do not scrape or bypass retailer authentication, CAPTCHA, anti-bot controls or access restrictions. CSV/manual ingestion is supported. Sample data is explicitly unverified and is not live pricing.
+No live Woolworths, Coles or Aldi connector is activated. The connector interfaces are intentionally inactive until an authorised API/feed or permitted data arrangement is available. Do not scrape or bypass retailer authentication, CAPTCHA, anti-bot controls or access restrictions. CSV/manual ingestion is supported. Sample data is explicitly unverified and is not live pricing.
 
 ## Quick start — Windows PowerShell
 
@@ -53,7 +53,7 @@ Use an alphanumeric random database password to avoid URL-encoding issues in the
 
 Required headers: `name,retailer,price`. Optional headers: `brand,barcode,category,size,unit,match_group,was_price,verified,source,product_url,store_name,postcode,retailer_product_id`.
 
-Retailer values must be exactly `Woolworths` or `Coles`. Prices are AUD. `verified` accepts true/yes/1. A row with a barcode reuses the first matching product. Without a barcode, a new product is created; use verified `match_group` values only when equivalence has been checked. Import observations are timestamped when uploaded.
+Retailer values must be exactly `Woolworths`, `Coles` or `Aldi`. Prices are AUD. `verified` accepts true/yes/1. A row with a barcode reuses the first matching product. Without a barcode, a new product is created; use verified `match_group` values only when equivalence has been checked. Import observations are timestamped when uploaded.
 
 ## Pricing and optimisation rules
 
@@ -65,7 +65,7 @@ Retailer values must be exactly `Woolworths` or `Coles`. Prices are AUD. `verifi
 
 ## Retailer connector status
 
-The provider-neutral connector contracts and authenticated `GET /api/connectors/status` endpoint are available. Woolworths and Coles remain disabled until an authorised feed is configured. See [docs-RETAILER-INTEGRATIONS.md](docs-RETAILER-INTEGRATIONS.md). CSV/manual import remains available.
+The provider-neutral connector contracts and authenticated `GET /api/connectors/status` endpoint are available. Woolworths, Coles and Aldi remain disabled until an authorised feed is configured. See [docs-RETAILER-INTEGRATIONS.md](docs-RETAILER-INTEGRATIONS.md). CSV/manual import remains available.
 
 ## API overview
 

@@ -6,6 +6,7 @@ Grocr exposes a provider-neutral connector contract in `backend/app/connectors/`
 
 - Woolworths: `not_configured`; live access disabled.
 - Coles: `not_configured`; live access disabled.
+- Aldi: `not_configured`; live access disabled.
 - CSV/manual import remains the supported ingestion path.
 - No retailer websites are scraped and no authentication, CAPTCHA, bot protection, or other access controls are bypassed.
 

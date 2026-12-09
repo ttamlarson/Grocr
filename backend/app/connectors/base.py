@@ -28,7 +28,7 @@ class RetailerProduct:
     product_url: str | None = None
 
     def __post_init__(self) -> None:
-        if self.retailer not in {"Woolworths", "Coles"}:
+        if self.retailer not in {"Woolworths", "Coles", "Aldi"}:
             raise ValueError("Unsupported retailer")
         if not self.retailer_product_id.strip() or not self.name.strip():
             raise ValueError("Retailer product ID and name are required")
@@ -50,7 +50,7 @@ class RetailerPrice:
     verified: bool = False
 
     def __post_init__(self) -> None:
-        if self.retailer not in {"Woolworths", "Coles"}:
+        if self.retailer not in {"Woolworths", "Coles", "Aldi"}:
             raise ValueError("Unsupported retailer")
         if self.price <= 0:
             raise ValueError("Price must be positive")
@@ -94,7 +94,7 @@ class DisabledRetailerConnector:
     """Safe default until an authorised feed adapter is configured."""
 
     def __init__(self, retailer_name: str) -> None:
-        if retailer_name not in {"Woolworths", "Coles"}:
+        if retailer_name not in {"Woolworths", "Coles", "Aldi"}:
             raise ValueError("Unsupported retailer")
         self.retailer_name = retailer_name
 

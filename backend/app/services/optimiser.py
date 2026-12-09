@@ -1,21 +1,62 @@
 def optimise(items, store_penalty=0.0):
-    totals={'Woolworths':0.0,'Coles':0.0,'split':0.0}
-    coverage={'Woolworths':True,'Coles':True}; chosen=[]; stores=set()
+    retailers = ["Woolworths", "Coles", "Aldi"]
+    retailers.extend(
+        retailer
+        for item in items
+        for retailer in item.get("prices", {})
+        if retailer not in retailers
+    )
+    totals = {retailer: 0.0 for retailer in retailers}
+    coverage = {retailer: True for retailer in retailers}
+    chosen = []
+    stores = set()
+
     for item in items:
-        prices=item.get('prices',{}); q=item.get('quantity',1)
-        w,c=prices.get('Woolworths'),prices.get('Coles')
-        if w is None: coverage['Woolworths']=False
-        else: totals['Woolworths']+=w*q
-        if c is None: coverage['Coles']=False
-        else: totals['Coles']+=c*q
-        available=[(p,s) for p,s in ((w,'Woolworths'),(c,'Coles')) if p is not None]
+        prices = item.get("prices", {})
+        quantity = item.get("quantity", 1)
+        for retailer in retailers:
+            price = prices.get(retailer)
+            if price is None:
+                coverage[retailer] = False
+            else:
+                totals[retailer] += price * quantity
+
+        available = [
+            (price, retailer)
+            for retailer, price in prices.items()
+            if price is not None
+        ]
         if available:
-            p,s=min(available); totals['split']+=p*q; stores.add(s)
-            chosen.append({'product_id':item.get('product_id'),'retailer':s,'unit_price':p,'quantity':q})
-        else: chosen.append({'product_id':item.get('product_id'),'retailer':None,'unit_price':None,'quantity':q})
-    penalty=max(0,len(stores)-1)*max(0,store_penalty)
-    totals['split']+=penalty
-    result={k:round(v,2) for k,v in totals.items()}
-    for retailer in ('Woolworths','Coles'):
-        if items and not coverage[retailer]: result[retailer]=None
-    return {'totals':result,'store_count':len(stores),'store_penalty':round(penalty,2),'choices':chosen,'unpriced_items':sum(1 for x in chosen if x['retailer'] is None),'partial_split':any(x['retailer'] is None for x in chosen)}
+            price, retailer = min(available)
+            totals.setdefault(retailer, 0.0)
+            totals["split"] = totals.get("split", 0.0) + price * quantity
+            stores.add(retailer)
+            chosen.append({
+                "product_id": item.get("product_id"),
+                "retailer": retailer,
+                "unit_price": price,
+                "quantity": quantity,
+            })
+        else:
+            chosen.append({
+                "product_id": item.get("product_id"),
+                "retailer": None,
+                "unit_price": None,
+                "quantity": quantity,
+            })
+
+    penalty = max(0, len(stores) - 1) * max(0, store_penalty)
+    totals["split"] = totals.get("split", 0.0) + penalty
+    result = {key: round(value, 2) for key, value in totals.items()}
+    for retailer in retailers:
+        if items and not coverage[retailer]:
+            result[retailer] = None
+
+    return {
+        "totals": result,
+        "store_count": len(stores),
+        "store_penalty": round(penalty, 2),
+        "choices": chosen,
+        "unpriced_items": sum(1 for row in chosen if row["retailer"] is None),
+        "partial_split": any(row["retailer"] is None for row in chosen),
+    }
