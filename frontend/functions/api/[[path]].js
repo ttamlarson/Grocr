@@ -23,7 +23,7 @@ async function verifyPassword(password, stored) {
     const key = await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveBits"]);
     const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations: 310000 }, key, 256);
     const actual = Array.from(new Uint8Array(bits)).map(x => x.toString(16).padStart(2, "0")).join("");
-    return actual.length === expected.length && crypto.subtle.timingSafeEqual ? crypto.subtle.timingSafeEqual(enc.encode(actual), enc.encode(expected)) : actual === expected;
+    if(actual.length!==expected.length)return false;let diff=0;for(let i=0;i<actual.length;i++)diff|=actual.charCodeAt(i)^expected.charCodeAt(i);return diff===0;
   } catch { return false; }
 }
 async function jwtSign(userId, secret) {
@@ -66,7 +66,7 @@ function unitPrice(price,size,unit) {
   const u=String(unit).toLowerCase().trim(), factors={g:1000,kg:1,ml:1000,l:1,each:1,ea:1};
   return factors[u] ? Math.round((price/(size/factors[u]))*10000)/10000 : null;
 }
-function fresh(iso) { return (Date.now()-new Date(iso).getTime()) <= 48*3600*1000; }
+function fresh(iso) { const age=Date.now()-new Date(iso).getTime(); return age>=0 && age<=48*3600*1000; }
 async function productJson(db,p) {
   const {results=[]}=await db.prepare(`SELECT l.id AS listing_id,l.retailer,l.store_name,l.postcode,l.product_url,o.price,o.was_price,o.verified,o.source,o.observed_at
     FROM listings l LEFT JOIN price_observations o ON o.id=(SELECT id FROM price_observations WHERE listing_id=l.id ORDER BY observed_at DESC,id DESC LIMIT 1)
@@ -179,8 +179,8 @@ async function handle(req, env) {
     return json((r.results||[]).map(x=>({...x,verified:!!x.verified})));
   }
   if(path==="/api/basket" && method==="GET") {
-    const list=await getList(db,user.id),r=await db.prepare("SELECT b.id,b.product_id,b.quantity,p.* FROM basket_items b JOIN products p ON p.id=b.product_id WHERE b.list_id=? ORDER BY b.id").bind(list).all();
-    const out=[];for(const x of r.results||[]){const {id,product_id,quantity,...p}=x;out.push({id,product_id,quantity,product:await productJson(db,p)});}return json(out);
+    const list=await getList(db,user.id),r=await db.prepare("SELECT b.id AS basket_item_id,b.product_id,b.quantity,p.* FROM basket_items b JOIN products p ON p.id=b.product_id WHERE b.list_id=? ORDER BY b.id").bind(list).all();
+    const out=[];for(const x of r.results||[]){const {basket_item_id,product_id,quantity,...p}=x;out.push({id:basket_item_id,product_id,quantity,product:await productJson(db,p)});}return json(out);
   }
   if(path==="/api/basket" && method==="POST") {
     const d=await req.json().catch(()=>null);if(!d || !Number.isInteger(Number(d.product_id))||!Number.isInteger(Number(d.quantity||1))||Number(d.quantity||1)<1||Number(d.quantity||1)>999)return fail(422,"Invalid basket item");
@@ -200,7 +200,7 @@ async function handle(req, env) {
     return json({totals:Object.fromEntries(Object.entries(totals).map(([k,v])=>[k,v===null?null:Math.round(v*100)/100])),store_count:stores.size,store_penalty:Math.round(penalty*100)/100,choices,unpriced_items:choices.filter(x=>!x.retailer).length,partial_split:choices.some(x=>!x.retailer)});
   }
   if(path==="/api/watchlist" && method==="GET") {
-    const r=await db.prepare("SELECT w.id,w.product_id,w.target_price,p.* FROM watchlist_items w JOIN products p ON p.id=w.product_id WHERE w.user_id=? ORDER BY w.id").bind(user.id).all();const out=[];for(const x of r.results||[]){const {id,product_id,target_price,...p}=x;out.push({id,product_id,target_price,product:await productJson(db,p)});}return json(out);
+    const r=await db.prepare("SELECT w.id AS watchlist_item_id,w.product_id,w.target_price,p.* FROM watchlist_items w JOIN products p ON p.id=w.product_id WHERE w.user_id=? ORDER BY w.id").bind(user.id).all();const out=[];for(const x of r.results||[]){const {watchlist_item_id,product_id,target_price,...p}=x;out.push({id:watchlist_item_id,product_id,target_price,product:await productJson(db,p)});}return json(out);
   }
   if(path==="/api/watchlist" && method==="POST") {
     const d=await req.json().catch(()=>null);if(!d||!Number.isInteger(Number(d.product_id))||(d.target_price!==null&&d.target_price!==undefined&&!(Number(d.target_price)>0)))return fail(422,"Invalid watchlist item");
