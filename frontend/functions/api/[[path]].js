@@ -12,7 +12,7 @@ const clean = (v) => typeof v === "string" && v.trim() ? v.trim() : null;
 async function hashPassword(password) {
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const key = await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveBits"]);
-  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations: 310000 }, key, 256);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations: 100000 }, key, 256);
   return Array.from(salt).map(x => x.toString(16).padStart(2, "0")).join("") + ":" + Array.from(new Uint8Array(bits)).map(x => x.toString(16).padStart(2, "0")).join("");
 }
 async function verifyPassword(password, stored) {
@@ -21,7 +21,7 @@ async function verifyPassword(password, stored) {
     if (!saltHex || !expected) return false;
     const salt = Uint8Array.from(saltHex.match(/.{2}/g).map(x => parseInt(x, 16)));
     const key = await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveBits"]);
-    const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations: 310000 }, key, 256);
+    const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations: 100000 }, key, 256);
     const actual = Array.from(new Uint8Array(bits)).map(x => x.toString(16).padStart(2, "0")).join("");
     if(actual.length!==expected.length)return false;let diff=0;for(let i=0;i<actual.length;i++)diff|=actual.charCodeAt(i)^expected.charCodeAt(i);return diff===0;
   } catch { return false; }
@@ -104,12 +104,22 @@ async function handle(req, env) {
     if(path.endsWith("register")) {
       const existing=await db.prepare("SELECT id FROM users WHERE email=?").bind(email).first();
       if(existing) return fail(409,"An account with this email already exists");
-      const hash=await hashPassword(password);
+      let hash;
+      try {
+        hash=await hashPassword(password);
+      } catch (error) {
+        console.error("Grocr password hashing failed", { name:error?.name || "Error", message:String(error?.message || "unknown").slice(0,160) });
+        return fail(503,"Account security service is temporarily unavailable. Please try again shortly.");
+      }
       try {
         const created=await db.prepare("INSERT INTO users(email,password_hash) VALUES(?,?)").bind(email,hash).run();
         const id=created.meta.last_row_id;
         return json({access_token:await jwtSign(id,env.JWT_SECRET),token_type:"bearer",email});
-      } catch { return fail(409,"An account with this email already exists"); }
+      } catch (error) {
+        if (String(error?.message || "").toLowerCase().includes("unique")) return fail(409,"An account with this email already exists");
+        console.error("Grocr account database insert failed", { name:error?.name || "Error", message:String(error?.message || "unknown").slice(0,160) });
+        return fail(500,"Account could not be created. Please try again shortly.");
+      }
     }
     const user=await db.prepare("SELECT id,email,password_hash FROM users WHERE email=?").bind(email).first();
     if(!user || !(await verifyPassword(password,user.password_hash))) return fail(401,"Incorrect email or password");
@@ -217,5 +227,5 @@ export async function onRequest(context) {
   if(origin===CORS_ORIGIN) {headers["access-control-allow-origin"]=origin;headers["access-control-allow-headers"]="authorization,content-type";headers["access-control-allow-methods"]="GET,POST,DELETE,OPTIONS";headers["vary"]="Origin";}
   if(request.method==="OPTIONS")return new Response(null,{status:204,headers});
   try {const response=await handle(request,env);const merged=new Headers(response.headers);for(const [k,v] of Object.entries(headers))merged.set(k,v);return new Response(response.body,{status:response.status,headers:merged});}
-  catch(e){return json({detail:"Server error",message:"Request could not be completed"},500,headers);}
+  catch(e){console.error("Grocr API request failed", { path:new URL(request.url).pathname, method:request.method, name:e?.name || "Error", message:String(e?.message || "unknown").slice(0,160) });return json({detail:"Server error",message:"Request could not be completed"},500,headers);}
 }
