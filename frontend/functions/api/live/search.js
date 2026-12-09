@@ -34,11 +34,15 @@ export async function onRequest({request,env}){
  if(term.length<2||term.length>80)return reply({detail:"Search term must be between 2 and 80 characters"},422);
  const cacheKey=term.toLocaleLowerCase("en-AU");
  const cached=await env.DB.prepare("SELECT payload,fetched_at FROM live_search_cache WHERE query_key=?").bind(cacheKey).first();
- if(cached&&Date.now()-Date.parse(cached.fetched_at)<30*60*1000)
-  return reply({query:term,source:"Apify Serenido AU Supermarket Prices",fetched_at:cached.fetched_at,cached:true,results:JSON.parse(cached.payload)});
+ const cacheAge=cached?Date.now()-Date.parse(cached.fetched_at):Infinity;
+ const cachedResults=cached?JSON.parse(cached.payload):null;
+ if(cached&&cacheAge<30*60*1000)
+  return reply({query:term,source:"Grocr cached retailer results",fetched_at:cached.fetched_at,cached:true,results:cachedResults});
+ // Serve recent cached prices immediately while refreshing in the background-facing poll flow.
+ const staleResults=cached&&cacheAge<24*60*60*1000?cachedResults:[];
  let upstream;
  try{
-  upstream=await fetch("https://api.apify.com/v2/acts/serenido~au-supermarket-prices/runs?waitForFinish=5&timeout=180&memory=512",{
+  upstream=await fetch("https://api.apify.com/v2/acts/serenido~au-supermarket-prices/runs?waitForFinish=0&timeout=180&memory=512",{
    method:"POST",headers:{"content-type":"application/json",accept:"application/json",authorization:"Bearer "+env.APIFY_TOKEN},
    body:JSON.stringify({searchTerms:[term],maxItemsPerStore:4,sortBy:"unit_price_low"})
   });
@@ -54,7 +58,7 @@ export async function onRequest({request,env}){
  }
  const payload=await upstream.json().catch(()=>null),run=payload?.data||payload;
  if(!run?.id)return reply({detail:"Apify did not return a valid run identifier."},502);
- if(run.status!=="SUCCEEDED")return reply({query:term,run_id:run.id,status:run.status||"RUNNING",source:"Apify Serenido AU Supermarket Prices",results:[]},202);
+ if(run.status!=="SUCCEEDED")return reply({query:term,run_id:run.id,status:run.status||"RUNNING",source:"Apify Serenido AU Supermarket Prices",results:staleResults,cached:staleResults.length>0,stale:staleResults.length>0,fetched_at:cached?.fetched_at||null},202);
  if(!run.defaultDatasetId)return reply({detail:"Apify completed without a result dataset."},502);
  const raw=await getDataset(env,run.defaultDatasetId);
  if(!raw)return reply({detail:"Apify finished but its results could not be retrieved."},502);

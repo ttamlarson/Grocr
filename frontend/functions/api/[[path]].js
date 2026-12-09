@@ -1,4 +1,4 @@
-const ALLOWED_RETAILERS = new Set(["Woolworths", "Coles", "Aldi"]);
+const ALLOWED_RETAILERS = new Set(["Woolworths", "Coles", "Aldi", "Spudshed"]);
 const CORS_ORIGIN = "https://grocr.pages.dev";
 const json = (data, status = 200, headers = {}) => new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", ...headers } });
 const fail = (status, detail) => json({ detail }, status);
@@ -128,7 +128,7 @@ async function handle(req, env) {
   const user=await getUser(req,env);
   if(!user) return fail(401,"Sign in required");
   if(path==="/api/auth/me" && method==="GET") return json({id:user.id,email:user.email});
-  if(path==="/api/connectors/status" && method==="GET") return json(["Woolworths","Coles","Aldi"].map(retailer=>({retailer,state:"disabled",enabled:false,authorised_source_configured:false,last_successful_sync:null,message:"No authorised retailer feed is configured. Import permitted CSV data instead."})));
+  if(path==="/api/connectors/status" && method==="GET") return json(["Woolworths","Coles","Aldi","Spudshed"].map(retailer=>({retailer,state:"pending_authorisation",enabled:false,authorised_source_configured:false,last_successful_sync:null,message:retailer==="Spudshed"?"Authorised Spudshed feed pending. Permitted Spudshed catalogue CSV imports are supported.":"No authorised retailer feed is configured. Import permitted CSV data instead."})));
   if(path==="/api/dashboard" && method==="GET") {
     const [p,l,o,v,w]=await Promise.all([
       db.prepare("SELECT COUNT(*) n FROM products").first(),db.prepare("SELECT COUNT(*) n FROM listings").first(),
@@ -151,7 +151,7 @@ async function handle(req, env) {
     return json(await productJson(db,await db.prepare("SELECT * FROM products WHERE id=?").bind(r.meta.last_row_id).first()),201);
   }
   if(path==="/api/listings" && method==="POST") {
-    const d=await req.json().catch(()=>null);if(!d || !ALLOWED_RETAILERS.has(d.retailer))return fail(400,"Retailer must be Woolworths, Coles or Aldi");
+    const d=await req.json().catch(()=>null);if(!d || !ALLOWED_RETAILERS.has(d.retailer))return fail(400,"Retailer must be Woolworths, Coles, Aldi or Spudshed");
     if(!(await db.prepare("SELECT id FROM products WHERE id=?").bind(d.product_id).first()))return fail(404,"Product not found");
     try{const r=await db.prepare("INSERT INTO listings(product_id,retailer,retailer_product_id,product_url,store_name,postcode) VALUES(?,?,?,?,?,?)").bind(d.product_id,d.retailer,clean(d.retailer_product_id),clean(d.product_url),clean(d.store_name),clean(d.postcode)).run();return json({id:r.meta.last_row_id},201);}catch{return fail(409,"This retailer listing already exists");}
   }
@@ -203,7 +203,7 @@ async function handle(req, env) {
   if(path==="/api/basket/optimise" && method==="POST") {
     const list=await getList(db,user.id),rows=await db.prepare("SELECT b.product_id,b.quantity FROM basket_items b WHERE b.list_id=?").bind(list).all(),items=[];
     for(const row of rows.results||[]){const ps=await db.prepare("SELECT l.retailer,o.price,o.observed_at FROM listings l JOIN price_observations o ON o.id=(SELECT id FROM price_observations WHERE listing_id=l.id ORDER BY observed_at DESC,id DESC LIMIT 1) WHERE l.product_id=?").bind(row.product_id).all();const prices={};for(const x of ps.results||[])if(fresh(x.observed_at))prices[x.retailer]=prices[x.retailer]===undefined?x.price:Math.min(prices[x.retailer],x.price);items.push({product_id:row.product_id,quantity:row.quantity,prices});}
-    const retailers=["Woolworths","Coles","Aldi"];for(const x of items)for(const r of Object.keys(x.prices))if(!retailers.includes(r))retailers.push(r);
+    const retailers=["Woolworths","Coles","Aldi","Spudshed"];for(const x of items)for(const r of Object.keys(x.prices))if(!retailers.includes(r))retailers.push(r);
     const totals=Object.fromEntries(retailers.map(r=>[r,0])),coverage=Object.fromEntries(retailers.map(r=>[r,true])),choices=[],stores=new Set();
     for(const item of items){for(const r of retailers){if(item.prices[r]===undefined)coverage[r]=false;else totals[r]+=item.prices[r]*item.quantity;}const available=Object.entries(item.prices);if(available.length){const [retailer,price]=available.sort((a,b)=>a[1]-b[1])[0];totals.split=(totals.split||0)+price*item.quantity;stores.add(retailer);choices.push({product_id:item.product_id,retailer,unit_price:price,quantity:item.quantity});}else choices.push({product_id:item.product_id,retailer:null,unit_price:null,quantity:item.quantity});}
     const penalty=Math.max(0,stores.size-1)*Math.max(0,Number(url.searchParams.get("store_penalty")||0));totals.split=(totals.split||0)+penalty;for(const r of retailers)if(items.length&&!coverage[r])totals[r]=null;

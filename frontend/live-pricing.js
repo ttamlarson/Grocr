@@ -4,7 +4,7 @@
   const button = document.createElement("button");
   button.id = "liveSearch";
   button.type = "button";
-  button.textContent = "Search live supermarket prices";
+  button.textContent = "Search live prices · Coles, Woolworths & Aldi";
   button.style.marginTop = "10px";
   const output = document.createElement("div");
   output.id = "liveResults";
@@ -15,11 +15,16 @@
   spudshedLink.href = "https://stores.spudshed.com.au/";
   spudshedLink.target = "_blank";
   spudshedLink.rel = "noopener noreferrer";
-  spudshedLink.textContent = "Browse Spudshed stores and online prices";
+  spudshedLink.textContent = "Spudshed stores & online catalogue";
   spudshedLink.style.display = "inline-block";
   spudshedLink.style.marginTop = "8px";
   button.insertAdjacentElement("afterend", spudshedLink);
-  spudshedLink.insertAdjacentElement("afterend", output);
+  const spudshedNote = document.createElement("p");
+  spudshedNote.className = "muted";
+  spudshedNote.textContent = "Spudshed: authorised live feed pending. You can add permitted Spudshed catalogue prices through CSV import; they will appear in product and basket comparisons.";
+  spudshedNote.style.marginTop = "6px";
+  spudshedLink.insertAdjacentElement("afterend", spudshedNote);
+  spudshedNote.insertAdjacentElement("afterend", output);
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
   const aud = n => new Intl.NumberFormat("en-AU", { style:"currency", currency:"AUD" }).format(n);
   const renderRows = (rows, target) => {
@@ -32,7 +37,7 @@
       card.innerHTML='<div><h3>'+esc(x.name)+'</h3><p class="muted">'+esc(x.brand||"")+(x.size?" · "+esc(x.size):"")+'</p><p><b>'+aud(x.price)+'</b>'+(x.was_price?' <s>'+aud(x.was_price)+'</s>':'')+esc(special)+'</p><p class="muted">'+esc(x.retailer)+(unit?" · "+esc(unit):"")+'</p></div>';
       try {
         const link=new URL(x.product_url);
-        const trusted=["woolworths.com.au","coles.com.au","aldi.com.au"].some(domain=>link.hostname===domain||link.hostname.endsWith("."+domain));
+        const trusted=["woolworths.com.au","coles.com.au","aldi.com.au","spudshed.com.au"].some(domain=>link.hostname===domain||link.hostname.endsWith("."+domain));
         if(link.protocol==="https:"&&trusted){const a=document.createElement("a");a.href=link.href;a.target="_blank";a.rel="noopener noreferrer";a.textContent="View retailer listing";card.append(a);}
       } catch {}
       target.append(card);
@@ -41,7 +46,7 @@
   button.addEventListener("click", async () => {
     const q = query.value.trim();
     if (q.length < 2) { output.textContent = "Enter a product to search."; return; }
-    button.disabled = true; button.textContent = "Checking Woolworths, Coles and Aldi…";
+    button.disabled = true; button.textContent = "Searching supermarket prices…";
     output.textContent = "Fetching current listings. This can take a few seconds.";
     try {
       const headers = { Authorization: "Bearer " + (localStorage.getItem("gi_token") || "") };
@@ -50,12 +55,12 @@
       let data = await response.json();
       if (!response.ok && response.status !== 202) throw new Error(data.detail || "Live search failed");
       if (response.status === 202 && data.run_id) {
-        output.textContent = "Search started. Checking supermarket results…";
+        if (Array.isArray(data.results) && data.results.length) { const cachedNote=document.createElement("p"); cachedNote.className="muted"; cachedNote.textContent="Showing recent saved prices while refreshing live listings…"; output.replaceChildren(cachedNote); renderRows(data.results, output); output.prepend(cachedNote); } else output.textContent = "Search started. Checking supermarket results…";
         const runId = data.run_id;
         let completed = false;
         for (let attempt = 0; attempt < 60; attempt++) {
-          await new Promise(resolve => setTimeout(resolve, 2000));
-          button.textContent = attempt < 10 ? "Searching supermarkets…" : "Still checking retailer listings…";
+          await new Promise(resolve => setTimeout(resolve, 1500));
+          button.textContent = attempt < 10 ? "Searching supermarkets…" : "Still checking listings…";
           response = await fetch(base + "/api/live/status?runId=" + encodeURIComponent(runId) + "&q=" + encodeURIComponent(q), { headers });
           data = await response.json();
           if (response.status === 202) {
@@ -78,7 +83,7 @@
       const rows = data.results || [];
       const meta = document.createElement("p");
       meta.className = "muted";
-      meta.textContent = "Source: " + data.source + " · Retrieved " + new Date(data.fetched_at).toLocaleString("en-AU") + (data.cached ? " · cached for 30 minutes" : " · live request");
+      meta.textContent = "Source: " + data.source +  (data.fetched_at ? " · Retrieved " + new Date(data.fetched_at).toLocaleString("en-AU") : "") + (data.cached ? (data.stale ? " · saved prices, refreshing" : " · cached for 30 minutes") : " · live request");
       output.replaceChildren(meta);
       renderRows(rows, output);
       output.prepend(meta);
