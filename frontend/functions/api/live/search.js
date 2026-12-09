@@ -24,7 +24,7 @@ export async function onRequest({ request, env }) {
   if (term.length < 2 || term.length > 80) return reply({ detail: "Search term must be between 2 and 80 characters" }, 422);
   const cacheKey = term.toLocaleLowerCase("en-AU");
   const cached = await env.DB.prepare("SELECT payload,fetched_at FROM live_search_cache WHERE query_key=?").bind(cacheKey).first();
-  if (cached && Date.now() - Date.parse(cached.fetched_at) < 15 * 60 * 1000) {
+  if (cached && Date.now() - Date.parse(cached.fetched_at) < 30 * 60 * 1000) {
     return reply({ query: term, source: "Apify Serenido AU Supermarket Prices", fetched_at: cached.fetched_at, cached: true, results: JSON.parse(cached.payload) });
   }
   const endpoint = "https://api.apify.com/v2/acts/serenido~au-supermarket-prices/run-sync-get-dataset-items?timeout=180&memory=512";
@@ -33,7 +33,7 @@ export async function onRequest({ request, env }) {
     upstream = await fetch(endpoint, {
       method: "POST",
       headers: { "content-type": "application/json", "accept": "application/json", "authorization": "Bearer " + env.APIFY_TOKEN },
-      body: JSON.stringify({ searchTerms: [term], maxItemsPerStore: 20, sortBy: "unit_price_low" })
+      body: JSON.stringify({ searchTerms: [term], maxItemsPerStore: 6, sortBy: "unit_price_low" })
     });
   } catch {
     return reply({ detail: "Live pricing provider could not be reached. Try again shortly." }, 502);
