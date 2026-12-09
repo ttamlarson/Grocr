@@ -44,7 +44,7 @@
       const rows = data.results || [];
       const meta = document.createElement("p");
       meta.className = "muted";
-      meta.textContent = "Source: " + data.source + " · Retrieved " + new Date(data.fetched_at).toLocaleString("en-AU") + (data.cached ? " · cached for 15 minutes" : " · live request");
+      meta.textContent = "Source: " + data.source + " · Retrieved " + new Date(data.fetched_at).toLocaleString("en-AU") + (data.cached ? " · cached for 30 minutes" : " · live request");
       output.replaceChildren(meta);
       if (!rows.length) { const empty = document.createElement("p"); empty.className = "empty"; empty.textContent = "No matching products returned for this search."; output.append(empty); return; }
       const cards = rows.map(x => {
