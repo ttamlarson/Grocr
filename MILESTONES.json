@@ -1,5 +1,5 @@
 {
-  "version": "3.0.0",
+  "version": "3.0.1",
   "completed": [
     "FastAPI backend scaffold",
     "SQLite persistence and PostgreSQL URL configuration",
@@ -19,10 +19,12 @@
     "Aldi added as a supported retailer across connector status, imports and basket comparison",
     "Cloudflare D1 database provisioned on the free plan with Grocr schema",
     "Cloudflare Pages Functions API implemented for existing PWA routes",
-    "Cloudflare Pages production and preview environments bound to D1 and JWT secret"
+    "Cloudflare Pages production and preview environments bound to D1 and JWT secret",
+    "Production Cloudflare Pages deployment completed with Functions enabled",
+    "Cloudflare D1 schema verified in the deployed account"
   ],
   "pending": [
-    "Deploy and health-check the Cloudflare Pages Functions API against D1",
+    "Run live HTTP smoke tests for /health, account registration/login, CSV import and basket flows",
     "Database-enforced observation fingerprint and unique constraint for concurrent ingestion",
     "Obtain and implement an authorised Woolworths data source",
     "Obtain and implement an authorised Coles data source",
