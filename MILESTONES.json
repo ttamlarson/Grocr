@@ -1,5 +1,5 @@
 {
-  "version": "2.3.1",
+  "version": "2.4.0",
   "completed": [
     "FastAPI backend scaffold",
     "SQLite persistence and PostgreSQL URL configuration",
@@ -16,17 +16,19 @@
     "Connector contract validation tests and authorised-feed implementation guide",
     "Idempotent retailer product/listing/price persistence service",
     "Retry deduplication and price-history preservation tests",
-    "Aldi added as a supported retailer across connector status, imports and basket comparison"
+    "Aldi added as a supported retailer across connector status, imports and basket comparison",
+    "Hosted PWA deployment target configured on Cloudflare Pages and API deployment blueprint added for Render"
   ],
   "pending": [
+    "Create and health-check Render API service and persistent PostgreSQL deployment",
     "Database-enforced observation fingerprint and unique constraint for concurrent ingestion",
     "Obtain and implement an authorised Woolworths data source",
     "Obtain and implement an authorised Coles data source",
-    "Connect PWA to hosted API",
     "Store-specific pricing and location selection",
     "Verified specials/change detection and opt-in alerts",
     "Production PostgreSQL migrations, authentication hardening, monitoring and hosting",
-    "Obtain and implement an authorised Aldi data source"
+    "Obtain and implement an authorised Aldi data source",
+    "Confirm licensed retailer data provider or retailer-approved exports and configure credentials for Woolworths, Coles and Aldi"
   ],
   "live_retailer_data": false
 }
