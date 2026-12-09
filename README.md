@@ -39,7 +39,7 @@ Create an account using an email address and a password of at least 10 character
 
 ## Hosted deployment
 
-A Cloudflare Pages project is configured at [grocr.pages.dev](https://grocr.pages.dev), connected to this repository's `frontend/` directory. The FastAPI API and PostgreSQL deployment blueprint is in `render.yaml`; see [docs-HOSTED-DEPLOYMENT.md](docs-HOSTED-DEPLOYMENT.md). The API URL is configured as `https://grocr-api.onrender.com`. The Render service still needs to be created from the blueprint and health-checked before hosted sign-in/data use will work. The free PostgreSQL blueprint is for smoke testing only and expires; upgrade to persistent storage before storing real user data.
+The PWA and API are hosted on Cloudflare Pages at [grocr.pages.dev](https://grocr.pages.dev). The API runs as a Pages Function and uses the Cloudflare D1 database `grocr-db`; see [docs-CLOUDFLARE-FREE-HOSTING.md](docs-CLOUDFLARE-FREE-HOSTING.md). This is the selected no-billing hosting path. Local development continues to use the FastAPI backend. The old Render blueprint is not part of the active deployment.
 
 ## Docker deployment
 
