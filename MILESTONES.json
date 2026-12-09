@@ -1,5 +1,5 @@
 {
-  "version": "2.0.0",
+  "version": "2.1.0",
   "completed": [
     "FastAPI backend scaffold",
     "SQLite persistence and PostgreSQL URL configuration",
@@ -10,15 +10,19 @@
     "Price history endpoint",
     "Basket optimisation with store-trip penalty",
     "Automated service tests",
-    "Docker deployment scaffold and API/architecture documentation"
+    "Docker deployment scaffold and API/architecture documentation",
+    "Provider-neutral Woolworths and Coles connector contracts",
+    "Safe disabled-by-default retailer connector registry and authenticated status endpoint",
+    "Connector contract validation tests and authorised-feed implementation guide"
   ],
   "pending": [
-    "Authorised Woolworths data source and connector implementation",
-    "Authorised Coles data source and connector implementation",
+    "Obtain and implement an authorised Woolworths data source",
+    "Obtain and implement an authorised Coles data source",
+    "Idempotent persistence and deduplication for feed observations",
     "Connect PWA to hosted API",
     "Store-specific pricing and location selection",
     "Verified specials/change detection and opt-in alerts",
-    "Production PostgreSQL migrations, authentication, monitoring and hosting"
+    "Production PostgreSQL migrations, authentication hardening, monitoring and hosting"
   ],
   "live_retailer_data": false
 }
