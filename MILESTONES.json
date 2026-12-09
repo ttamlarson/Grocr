@@ -1,5 +1,5 @@
 {
-  "version": "2.2.0",
+  "version": "2.3.0",
   "completed": [
     "FastAPI backend scaffold",
     "SQLite persistence and PostgreSQL URL configuration",
@@ -15,7 +15,8 @@
     "Safe disabled-by-default retailer connector registry and authenticated status endpoint",
     "Connector contract validation tests and authorised-feed implementation guide",
     "Idempotent retailer product/listing/price persistence service",
-    "Retry deduplication and price-history preservation tests"
+    "Retry deduplication and price-history preservation tests",
+    "Aldi added as a supported retailer across connector status, imports and basket comparison"
   ],
   "pending": [
     "Database-enforced observation fingerprint and unique constraint for concurrent ingestion",
@@ -24,7 +25,8 @@
     "Connect PWA to hosted API",
     "Store-specific pricing and location selection",
     "Verified specials/change detection and opt-in alerts",
-    "Production PostgreSQL migrations, authentication hardening, monitoring and hosting"
+    "Production PostgreSQL migrations, authentication hardening, monitoring and hosting",
+    "Obtain and implement an authorised Aldi data source"
   ],
   "live_retailer_data": false
 }
