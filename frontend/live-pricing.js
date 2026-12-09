@@ -14,6 +14,22 @@
   button.insertAdjacentElement("afterend", output);
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
   const aud = n => new Intl.NumberFormat("en-AU", { style:"currency", currency:"AUD" }).format(n);
+  const renderRows = (rows, target) => {
+    target.replaceChildren();
+    if (!rows.length) { const empty=document.createElement("p"); empty.className="empty"; empty.textContent="No matching products returned for this search."; target.append(empty); return; }
+    rows.forEach(x => {
+      const card=document.createElement("article"); card.className="card";
+      const special=x.on_special ? " · SPECIAL"+(x.special_label ? " — "+x.special_label : "") : "";
+      const unit=x.unit_price_text || (x.unit_price!=null ? aud(x.unit_price)+" / "+(x.unit||"unit") : "");
+      card.innerHTML='<div><h3>'+esc(x.name)+'</h3><p class="muted">'+esc(x.brand||"")+(x.size?" · "+esc(x.size):"")+'</p><p><b>'+aud(x.price)+'</b>'+(x.was_price?' <s>'+aud(x.was_price)+'</s>':'')+esc(special)+'</p><p class="muted">'+esc(x.retailer)+(unit?" · "+esc(unit):"")+'</p></div>';
+      try {
+        const link=new URL(x.product_url);
+        const trusted=["woolworths.com.au","coles.com.au","aldi.com.au"].some(domain=>link.hostname===domain||link.hostname.endsWith("."+domain));
+        if(link.protocol==="https:"&&trusted){const a=document.createElement("a");a.href=link.href;a.target="_blank";a.rel="noopener noreferrer";a.textContent="View retailer listing";card.append(a);}
+      } catch {}
+      target.append(card);
+    });
+  };
   button.addEventListener("click", async () => {
     const q = query.value.trim();
     if (q.length < 2) { output.textContent = "Enter a product to search."; return; }
@@ -34,7 +50,17 @@
           button.textContent = attempt < 10 ? "Searching supermarkets…" : "Still checking retailer listings…";
           response = await fetch(base + "/api/live/status?runId=" + encodeURIComponent(runId) + "&q=" + encodeURIComponent(q), { headers });
           data = await response.json();
-          if (response.status === 202) continue;
+          if (response.status === 202) {
+            if (Array.isArray(data.results) && data.results.length) {
+              const progress=document.createElement("p");
+              progress.className="muted";
+              progress.textContent=data.results.length+" products found so far — checking remaining listings…";
+              output.replaceChildren(progress);
+              renderRows(data.results, output);
+              output.prepend(progress);
+            }
+            continue;
+          }
           if (!response.ok) throw new Error(data.detail || "Live search failed");
           completed = true;
           break;
@@ -46,27 +72,8 @@
       meta.className = "muted";
       meta.textContent = "Source: " + data.source + " · Retrieved " + new Date(data.fetched_at).toLocaleString("en-AU") + (data.cached ? " · cached for 30 minutes" : " · live request");
       output.replaceChildren(meta);
-      if (!rows.length) { const empty = document.createElement("p"); empty.className = "empty"; empty.textContent = "No matching products returned for this search."; output.append(empty); return; }
-      const cards = rows.map(x => {
-        const card = document.createElement("article"); card.className = "card";
-        const special = x.on_special ? " · SPECIAL" + (x.special_label ? " — " + x.special_label : "") : "";
-        const unit = x.unit_price_text || (x.unit_price != null ? aud(x.unit_price) + " / " + (x.unit || "unit") : "");
-        card.innerHTML = '<div><h3>' + esc(x.name) + '</h3><p class="muted">' + esc(x.brand || "") + (x.size ? " · " + esc(x.size) : "") + '</p><p><b>' + aud(x.price) + '</b>' + (x.was_price ? ' <s>' + aud(x.was_price) + '</s>' : '') + esc(special) + '</p><p class="muted">' + esc(x.retailer) + (unit ? " · " + esc(unit) : "") + '</p></div>';
-        try {
-          const link = new URL(x.product_url);
-          const trustedRetailer = ["woolworths.com.au", "coles.com.au", "aldi.com.au"].some(domain => link.hostname === domain || link.hostname.endsWith("." + domain));
-          if (link.protocol === "https:" && trustedRetailer) {
-            const anchor = document.createElement("a");
-            anchor.href = link.href;
-            anchor.target = "_blank";
-            anchor.rel = "noopener noreferrer";
-            anchor.textContent = "View retailer listing";
-            card.append(anchor);
-          }
-        } catch { /* Ignore malformed or untrusted product URLs. */ }
-        return card;
-      });
-      cards.forEach(c => output.append(c));
+      renderRows(rows, output);
+      output.prepend(meta);
     } catch (error) { output.textContent = error.message; }
     finally { button.disabled = false; button.textContent = "Search live supermarket prices"; }
   });
