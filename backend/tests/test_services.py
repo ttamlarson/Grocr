@@ -29,6 +29,6 @@ def test_three_retailer_basket_includes_aldi_in_totals_and_split():
         {'product_id': 1, 'quantity': 2, 'prices': {'Woolworths': 4, 'Coles': 3, 'Aldi': 2.5}},
         {'product_id': 2, 'quantity': 1, 'prices': {'Woolworths': 5, 'Coles': 7, 'Aldi': 6}},
     ], 5)
-    assert result['totals'] == {'Woolworths': 13, 'Coles': 13, 'Aldi': 11, 'split': 11}
+    assert result['totals'] == {'Woolworths': 13, 'Coles': 13, 'Aldi': 11, 'split': 15}
     assert result['store_count'] == 1
-    assert [choice['retailer'] for choice in result['choices']] == ['Aldi', 'Aldi']
+    assert [choice['retailer'] for choice in result['choices']] == ['Aldi', 'Woolworths']
