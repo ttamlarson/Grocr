@@ -37,6 +37,10 @@ py -m http.server 8080
 
 Create an account using an email address and a password of at least 10 characters. The local start script uses a local-only signing secret. For any persistent deployment, set a strong random `JWT_SECRET`, configure exact CORS origins, use HTTPS and deploy behind a reverse proxy. Do not reuse the local development secret.
 
+## Hosted deployment
+
+A Cloudflare Pages project is configured at [grocr.pages.dev](https://grocr.pages.dev), connected to this repository's `frontend/` directory. The FastAPI API and PostgreSQL deployment blueprint is in `render.yaml`; see [docs-HOSTED-DEPLOYMENT.md](docs-HOSTED-DEPLOYMENT.md). The API URL is configured as `https://grocr-api.onrender.com`. The Render service still needs to be created from the blueprint and health-checked before hosted sign-in/data use will work. The free PostgreSQL blueprint is for smoke testing only and expires; upgrade to persistent storage before storing real user data.
+
 ## Docker deployment
 
 Copy `.env.example` to `.env`, set strong unique `POSTGRES_PASSWORD` and `JWT_SECRET` values, and set `CORS_ORIGINS` to the frontend origin. Then run:
