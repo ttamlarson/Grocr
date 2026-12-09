@@ -20,11 +20,27 @@
     button.disabled = true; button.textContent = "Checking Woolworths, Coles and Aldi…";
     output.textContent = "Fetching current listings. This can take a few seconds.";
     try {
-      const response = await fetch((window.GI_API || "") + "/api/live/search?q=" + encodeURIComponent(q), {
-        headers: { Authorization: "Bearer " + (localStorage.getItem("gi_token") || "") }
-      });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.detail || "Live search failed");
+      const headers = { Authorization: "Bearer " + (localStorage.getItem("gi_token") || "") };
+      const base = window.GI_API || "";
+      let response = await fetch(base + "/api/live/search?q=" + encodeURIComponent(q), { headers });
+      let data = await response.json();
+      if (!response.ok && response.status !== 202) throw new Error(data.detail || "Live search failed");
+      if (response.status === 202 && data.run_id) {
+        output.textContent = "Search started. Checking supermarket results…";
+        const runId = data.run_id;
+        let completed = false;
+        for (let attempt = 0; attempt < 60; attempt++) {
+          await new Promise(resolve => setTimeout(resolve, 2000));
+          button.textContent = attempt < 10 ? "Searching supermarkets…" : "Still checking retailer listings…";
+          response = await fetch(base + "/api/live/status?runId=" + encodeURIComponent(runId) + "&q=" + encodeURIComponent(q), { headers });
+          data = await response.json();
+          if (response.status === 202) continue;
+          if (!response.ok) throw new Error(data.detail || "Live search failed");
+          completed = true;
+          break;
+        }
+        if (!completed) throw new Error("This search is taking longer than expected. Try again shortly; the search may still be running.");
+      }
       const rows = data.results || [];
       const meta = document.createElement("p");
       meta.className = "muted";
