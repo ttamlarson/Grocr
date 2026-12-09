@@ -4,7 +4,7 @@
   const button = document.createElement("button");
   button.id = "liveSearch";
   button.type = "button";
-  button.textContent = "Search live supermarket prices";
+  button.textContent = "Search live prices · Coles, Woolworths & Aldi";
   button.style.marginTop = "10px";
   const output = document.createElement("div");
   output.id = "liveResults";
@@ -15,11 +15,16 @@
   spudshedLink.href = "https://stores.spudshed.com.au/";
   spudshedLink.target = "_blank";
   spudshedLink.rel = "noopener noreferrer";
-  spudshedLink.textContent = "Browse Spudshed stores and online prices";
+  spudshedLink.textContent = "Spudshed stores & online catalogue";
   spudshedLink.style.display = "inline-block";
   spudshedLink.style.marginTop = "8px";
   button.insertAdjacentElement("afterend", spudshedLink);
-  spudshedLink.insertAdjacentElement("afterend", output);
+  const spudshedNote = document.createElement("p");
+  spudshedNote.className = "muted";
+  spudshedNote.textContent = "Spudshed: authorised live feed pending. You can add permitted Spudshed catalogue prices through CSV import; they will appear in product and basket comparisons.";
+  spudshedNote.style.marginTop = "6px";
+  spudshedLink.insertAdjacentElement("afterend", spudshedNote);
+  spudshedNote.insertAdjacentElement("afterend", output);
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
   const aud = n => new Intl.NumberFormat("en-AU", { style:"currency", currency:"AUD" }).format(n);
   const renderRows = (rows, target) => {
@@ -78,7 +83,7 @@
       const rows = data.results || [];
       const meta = document.createElement("p");
       meta.className = "muted";
-      meta.textContent = "Source: " + data.source + " · Retrieved " + new Date(data.fetched_at).toLocaleString("en-AU") + (data.cached ? (data.stale ? " · saved prices, refreshing" : " · cached for 30 minutes") : " · live request");
+      meta.textContent = "Source: " + data.source +  (data.fetched_at ? " · Retrieved " + new Date(data.fetched_at).toLocaleString("en-AU") : "") + (data.cached ? (data.stale ? " · saved prices, refreshing" : " · cached for 30 minutes") : " · live request");
       output.replaceChildren(meta);
       renderRows(rows, output);
       output.prepend(meta);
