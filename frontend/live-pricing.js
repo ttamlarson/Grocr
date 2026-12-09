@@ -11,7 +11,15 @@
   output.className = "cards";
   output.style.marginTop = "16px";
   query.insertAdjacentElement("afterend", button);
-  button.insertAdjacentElement("afterend", output);
+  const spudshedLink = document.createElement("a");
+  spudshedLink.href = "https://stores.spudshed.com.au/";
+  spudshedLink.target = "_blank";
+  spudshedLink.rel = "noopener noreferrer";
+  spudshedLink.textContent = "Browse Spudshed stores and online prices";
+  spudshedLink.style.display = "inline-block";
+  spudshedLink.style.marginTop = "8px";
+  button.insertAdjacentElement("afterend", spudshedLink);
+  spudshedLink.insertAdjacentElement("afterend", output);
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
   const aud = n => new Intl.NumberFormat("en-AU", { style:"currency", currency:"AUD" }).format(n);
   const renderRows = (rows, target) => {
