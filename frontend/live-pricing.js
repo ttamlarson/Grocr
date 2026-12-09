@@ -35,7 +35,19 @@
         const card = document.createElement("article"); card.className = "card";
         const special = x.on_special ? " · SPECIAL" + (x.special_label ? " — " + x.special_label : "") : "";
         const unit = x.unit_price_text || (x.unit_price != null ? aud(x.unit_price) + " / " + (x.unit || "unit") : "");
-        card.innerHTML = '<div><h3>' + esc(x.name) + '</h3><p class="muted">' + esc(x.brand || "") + (x.size ? " · " + esc(x.size) : "") + '</p><p><b>' + aud(x.price) + '</b>' + (x.was_price ? ' <s>' + aud(x.was_price) + '</s>' : '') + esc(special) + '</p><p class="muted">' + esc(x.retailer) + (unit ? " · " + esc(unit) : "") + '</p>' + (x.product_url ? '<a href="' + esc(x.product_url) + '" target="_blank" rel="noopener noreferrer">View retailer listing</a>' : '') + '</div>';
+        card.innerHTML = '<div><h3>' + esc(x.name) + '</h3><p class="muted">' + esc(x.brand || "") + (x.size ? " · " + esc(x.size) : "") + '</p><p><b>' + aud(x.price) + '</b>' + (x.was_price ? ' <s>' + aud(x.was_price) + '</s>' : '') + esc(special) + '</p><p class="muted">' + esc(x.retailer) + (unit ? " · " + esc(unit) : "") + '</p></div>';
+        try {
+          const link = new URL(x.product_url);
+          const trustedRetailer = ["woolworths.com.au", "coles.com.au", "aldi.com.au"].some(domain => link.hostname === domain || link.hostname.endsWith("." + domain));
+          if (link.protocol === "https:" && trustedRetailer) {
+            const anchor = document.createElement("a");
+            anchor.href = link.href;
+            anchor.target = "_blank";
+            anchor.rel = "noopener noreferrer";
+            anchor.textContent = "View retailer listing";
+            card.append(anchor);
+          }
+        } catch { /* Ignore malformed or untrusted product URLs. */ }
         return card;
       });
       cards.forEach(c => output.append(c));
