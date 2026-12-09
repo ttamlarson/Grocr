@@ -27,7 +27,7 @@ export async function onRequest({ request, env }) {
   if (cached && Date.now() - Date.parse(cached.fetched_at) < 15 * 60 * 1000) {
     return reply({ query: term, source: "Apify Serenido AU Supermarket Prices", fetched_at: cached.fetched_at, cached: true, results: JSON.parse(cached.payload) });
   }
-  const endpoint = "https://api.apify.com/v2/acts/serenido~au-supermarket-prices/run-sync-get-dataset-items?timeout=25&memory=512";
+  const endpoint = "https://api.apify.com/v2/acts/serenido~au-supermarket-prices/run-sync-get-dataset-items?timeout=180&memory=512";
   let upstream;
   try {
     upstream = await fetch(endpoint, {
