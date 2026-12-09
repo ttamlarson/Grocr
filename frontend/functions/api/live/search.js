@@ -41,8 +41,17 @@ export async function onRequest({ request, env }) {
   if (!upstream.ok) {
     const providerStatus = upstream.status;
     const diagnostic = await upstream.text().catch(() => "");
+    let providerError = null;
+    try {
+      const parsed = JSON.parse(diagnostic);
+      providerError = parsed?.error?.message || parsed?.message || null;
+    } catch { /* Provider may return non-JSON error text. */ }
+    const safeProviderError = typeof providerError === "string"
+      ? providerError.replace(/apify_api_[A-Za-z0-9_-]+/g, "[redacted]").slice(0, 220)
+      : null;
     console.error("Grocr Apify request failed", {
       status: providerStatus,
+      type: (() => { try { return JSON.parse(diagnostic)?.error?.type || null; } catch { return null; } })(),
       response: diagnostic.slice(0, 500).replace(/apify_api_[A-Za-z0-9_-]+/g, "[redacted]")
     });
     if (providerStatus === 401 || providerStatus === 403) {
@@ -55,7 +64,7 @@ export async function onRequest({ request, env }) {
       return reply({ detail: "The configured Apify actor or endpoint was not found (HTTP 404)." }, 502);
     }
     if (providerStatus === 429) return reply({ detail: "Live pricing provider rate limit reached. Try again later." }, 429);
-    return reply({ detail: "Apify request failed (HTTP " + providerStatus + "). Check provider status and actor configuration." }, providerStatus >= 500 ? 502 : 503);
+    return reply({ detail: "Apify request failed (HTTP " + providerStatus + ")." + (safeProviderError ? " " + safeProviderError : " Check provider status and actor configuration.") }, providerStatus >= 500 ? 502 : 503);
   }
   const raw = await upstream.json().catch(() => null);
   if (!Array.isArray(raw)) return reply({ detail: "Live pricing provider returned an unexpected response." }, 502);
