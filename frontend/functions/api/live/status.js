@@ -12,6 +12,20 @@ async function authenticated(request, secret, db) {
   }catch{return false;}
 }
 const reply=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"private, no-store"}});
+function retailerDiagnostics(raw, normalized){
+ const key=value=>String(value||"").trim().toLowerCase().replace(/[^a-z]/g,"");
+ const counts={Coles:0,Woolworths:0,Aldi:0,Other:0};
+ for(const row of (Array.isArray(raw)?raw:[])){
+  const v=key(row?.store??row?.retailer??row?.supermarket??row?.chain??row?.storeName??row?.store_name??row?.retailerName??row?.retailer_name);
+  if(v.includes("coles"))counts.Coles++;
+  else if(v.includes("woolworth"))counts.Woolworths++;
+  else if(v.includes("aldi"))counts.Aldi++;
+  else counts.Other++;
+ }
+ const accepted={Coles:0,Woolworths:0,Aldi:0};
+ for(const row of (Array.isArray(normalized)?normalized:[])){if(accepted[row.retailer]!==undefined)accepted[row.retailer]++;}
+ return {provider_rows:Array.isArray(raw)?raw.length:0,provider_store_counts:counts,accepted_store_counts:accepted,filtered_rows:(Array.isArray(raw)?raw.length:0)-(Array.isArray(normalized)?normalized.length:0)};
+}
 function normalize(raw){
  const canonicalStore=value=>{
   const s=String(value||"").trim().toLowerCase().replace(/[^a-z]/g,"");
@@ -49,8 +63,8 @@ export async function onRequest({request,env}){
    if(partialResponse.ok){
     const partialRaw=await partialResponse.json().catch(()=>null);
     if(Array.isArray(partialRaw)&&partialRaw.length){
-     const partialResults=normalize(partialRaw);
-     return reply({status:run.status,partial:true,results:partialResults,source:"Apify Serenido AU Supermarket Prices"},202);
+     const partialResults=normalize(partialRaw),diagnostics=retailerDiagnostics(partialRaw,partialResults);
+     return reply({status:run.status,partial:true,results:partialResults,diagnostics,source:"Apify Serenido AU Supermarket Prices"},202);
     }
    }
   }
@@ -62,7 +76,7 @@ export async function onRequest({request,env}){
  if(!dr.ok)return reply({detail:"Search completed, but results could not be downloaded."},502);
  const raw=await dr.json().catch(()=>null);
  if(!Array.isArray(raw))return reply({detail:"Apify returned an unexpected results format."},502);
- const results=normalize(raw),fetchedAt=new Date().toISOString(),key="v2:"+term.toLocaleLowerCase("en-AU");
+ const results=normalize(raw),diagnostics=retailerDiagnostics(raw,results),fetchedAt=new Date().toISOString(),key="v2:"+term.toLocaleLowerCase("en-AU");
  await env.DB.prepare("INSERT INTO live_search_cache(query_key,payload,fetched_at) VALUES(?,?,?) ON CONFLICT(query_key) DO UPDATE SET payload=excluded.payload,fetched_at=excluded.fetched_at").bind(key,JSON.stringify(results),fetchedAt).run();
- return reply({status:"SUCCEEDED",query:term,source:"Apify Serenido AU Supermarket Prices",fetched_at:fetchedAt,cached:false,results});
+ return reply({status:"SUCCEEDED",query:term,source:"Apify Serenido AU Supermarket Prices",fetched_at:fetchedAt,cached:false,results,diagnostics});
 }
