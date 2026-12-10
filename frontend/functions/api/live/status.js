@@ -40,7 +40,7 @@ function normalize(raw){
   const retailer=canonicalStore(x.store??x.retailer??x.supermarket??x.chain);
   const price=Number(x.price);
   if(!retailer||!(price>0))return null;
-  return {retailer,name:x.name,brand:x.brand||null,size:x.size||null,price,was_price:Number(x.wasPrice??x.was_price)>0?Number(x.wasPrice??x.was_price):null,on_special:Boolean(x.onSpecial??x.on_special),special_label:x.specialLabel||x.special_label||null,unit_price:Number.isFinite(Number(x.pricePerUnit??x.price_per_unit))?Number(x.pricePerUnit??x.price_per_unit):null,unit:x.perUnit||x.unit||null,unit_price_text:x.unitPriceText||x.unit_price_text||null,barcode:x.barcode||null,available:x.available??null,product_url:x.productUrl||x.product_url||null};
+  return {retailer,name:x.name,brand:x.brand||null,size:x.size||null,price,was_price:Number(x.wasPrice??x.was_price)>0?Number(x.wasPrice??x.was_price):null,on_special:Boolean(x.onSpecial??x.on_special),special_label:x.specialLabel||x.special_label||null,unit_price:Number.isFinite(Number(x.pricePerUnit??x.price_per_unit??x.unitPrice??x.unit_price))?Number(x.pricePerUnit??x.price_per_unit??x.unitPrice??x.unit_price):null,unit:x.perUnit||x.unit||x.unitOfMeasure||null,unit_price_text:x.unitPriceText||x.unit_price_text||null,barcode:x.barcode||null,available:x.available??x.inStock??null,product_url:x.productUrl||x.product_url||x.url||null,special_label:x.specialLabel||x.special_label||x.promoText||null,image_url:x.image||x.imageUrl||null};
  }).filter(Boolean);
 }
 export async function onRequest({request,env}){
@@ -57,14 +57,14 @@ export async function onRequest({request,env}){
  if(!run?.status)return reply({detail:"Apify returned an invalid run status."},502);
  if(!["SUCCEEDED","FAILED","ABORTED","TIMED-OUT"].includes(run.status)){
   if(run.defaultDatasetId){
-   const partialResponse=await fetch("https://api.apify.com/v2/datasets/"+encodeURIComponent(run.defaultDatasetId)+"/items?clean=true&format=json&limit=12",{
+   const partialResponse=await fetch("https://api.apify.com/v2/datasets/"+encodeURIComponent(run.defaultDatasetId)+"/items?clean=true&format=json&limit=36",{
     headers:{authorization:"Bearer "+env.APIFY_TOKEN,accept:"application/json"}
    });
    if(partialResponse.ok){
     const partialRaw=await partialResponse.json().catch(()=>null);
     if(Array.isArray(partialRaw)&&partialRaw.length){
      const partialResults=normalize(partialRaw),diagnostics=retailerDiagnostics(partialRaw,partialResults);
-     return reply({status:run.status,partial:true,results:partialResults,diagnostics,source:"Apify Serenido AU Supermarket Prices"},202);
+     return reply({status:run.status,partial:true,results:partialResults,diagnostics,source:"Apify Cliqto Media AU Supermarket Prices"},202);
     }
    }
   }
@@ -76,7 +76,7 @@ export async function onRequest({request,env}){
  if(!dr.ok)return reply({detail:"Search completed, but results could not be downloaded."},502);
  const raw=await dr.json().catch(()=>null);
  if(!Array.isArray(raw))return reply({detail:"Apify returned an unexpected results format."},502);
- const results=normalize(raw),diagnostics=retailerDiagnostics(raw,results),fetchedAt=new Date().toISOString(),key="v2:"+term.toLocaleLowerCase("en-AU");
+ const results=normalize(raw),diagnostics=retailerDiagnostics(raw,results),fetchedAt=new Date().toISOString(),key="v3:"+term.toLocaleLowerCase("en-AU");
  await env.DB.prepare("INSERT INTO live_search_cache(query_key,payload,fetched_at) VALUES(?,?,?) ON CONFLICT(query_key) DO UPDATE SET payload=excluded.payload,fetched_at=excluded.fetched_at").bind(key,JSON.stringify(results),fetchedAt).run();
  return reply({status:"SUCCEEDED",query:term,source:"Apify Serenido AU Supermarket Prices",fetched_at:fetchedAt,cached:false,results,diagnostics});
 }
