@@ -45,6 +45,7 @@
           const productResponse=await fetch(base+"/api/products",{method:"POST",headers,body:JSON.stringify({name:String(x.name||"").trim(),brand:x.brand||null,size:Number.isFinite(Number(x.size))?Number(x.size):null,unit:x.unit||null,barcode:x.barcode||null,category:x.category||null})});
           const product=await productResponse.json();
           if(!productResponse.ok)throw new Error(product.detail||"Could not save product");
+          if(x.product_url&&x.retailer){const listingResponse=await fetch(base+"/api/listings",{method:"POST",headers,body:JSON.stringify({product_id:Number(product.id),retailer:String(x.retailer),product_url:String(x.product_url)})});if(!listingResponse.ok&&listingResponse.status!==409){const listingError=await listingResponse.json().catch(()=>({}));throw new Error(listingError.detail||"Could not save the seller product link")}}
           const basketResponse=await fetch(base+"/api/basket",{method:"POST",headers,body:JSON.stringify({product_id:Number(product.id),quantity:1})});
           const basket=await basketResponse.json();
           if(!basketResponse.ok)throw new Error(basket.detail||"Could not add product to basket");
