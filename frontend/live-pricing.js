@@ -35,6 +35,26 @@
       const special=x.on_special ? " · SPECIAL"+(x.special_label ? " — "+x.special_label : "") : "";
       const unit=x.unit_price_text || (x.unit_price!=null ? aud(x.unit_price)+" / "+(x.unit||"unit") : "");
       card.innerHTML='<div><h3>'+esc(x.name)+'</h3><p class="muted">'+esc(x.brand||"")+(x.size?" · "+esc(x.size):"")+'</p><p><b>'+aud(x.price)+'</b>'+(x.was_price?' <s>'+aud(x.was_price)+'</s>':'')+esc(special)+'</p><p class="muted">'+esc(x.retailer)+(unit?" · "+esc(unit):"")+'</p></div>';
+      const actions=document.createElement("div"); actions.className="actions";
+      const add=document.createElement("button"); add.type="button"; add.textContent="Add to basket";
+      add.addEventListener("click",async()=>{
+        add.disabled=true; add.textContent="Adding…";
+        try {
+          const headers={"Content-Type":"application/json",Authorization:"Bearer "+(localStorage.getItem("gi_token")||"")};
+          const base=window.GI_API||"";
+          const productResponse=await fetch(base+"/api/products",{method:"POST",headers,body:JSON.stringify({name:String(x.name||"").trim(),brand:x.brand||null,size:Number.isFinite(Number(x.size))?Number(x.size):null,unit:x.unit||null,barcode:x.barcode||null,category:x.category||null})});
+          const product=await productResponse.json();
+          if(!productResponse.ok)throw new Error(product.detail||"Could not save product");
+          const basketResponse=await fetch(base+"/api/basket",{method:"POST",headers,body:JSON.stringify({product_id:Number(product.id),quantity:1})});
+          const basket=await basketResponse.json();
+          if(!basketResponse.ok)throw new Error(basket.detail||"Could not add product to basket");
+          if(basket.ok!==true)throw new Error("The server did not confirm the basket update");
+          add.textContent="Added ✓";
+          const feedback=document.getElementById("basketFeedback"); if(feedback){feedback.textContent="Added "+product.name+" to your basket.";feedback.className="success-message"}
+          const basketTab=document.querySelector('[data-tab="basket"]'); if(basketTab)basketTab.click();
+        } catch(error) {add.disabled=false;add.textContent="Try again";const feedback=document.getElementById("basketFeedback");if(feedback){feedback.textContent="Could not add item: "+error.message;feedback.className="error-message"}else alert(error.message)}
+      });
+      actions.append(add); card.append(actions);
       try {
         const link=new URL(x.product_url);
         const trusted=["woolworths.com.au","coles.com.au","aldi.com.au","spudshed.com.au"].some(domain=>link.hostname===domain||link.hostname.endsWith("."+domain));
