@@ -38,7 +38,7 @@ function normalize(raw){
   const retailer=canonicalStore(x.store??x.retailer??x.supermarket??x.chain);
   const price=Number(x.price);
   if(!retailer||!(price>0))return null;
-  return {retailer,name:x.name,brand:x.brand||null,size:x.size||null,price,was_price:Number(x.wasPrice??x.was_price)>0?Number(x.wasPrice??x.was_price):null,on_special:Boolean(x.onSpecial??x.on_special),special_label:x.specialLabel||x.special_label||null,unit_price:Number.isFinite(Number(x.pricePerUnit??x.price_per_unit))?Number(x.pricePerUnit??x.price_per_unit):null,unit:x.perUnit||x.unit||null,unit_price_text:x.unitPriceText||x.unit_price_text||null,barcode:x.barcode||null,available:x.available??null,product_url:x.productUrl||x.product_url||null};
+  return {retailer,name:x.name,brand:x.brand||null,size:x.size||null,price,was_price:Number(x.wasPrice??x.was_price)>0?Number(x.wasPrice??x.was_price):null,on_special:Boolean(x.onSpecial??x.on_special),special_label:x.specialLabel||x.special_label||null,unit_price:Number.isFinite(Number(x.pricePerUnit??x.price_per_unit??x.unitPrice??x.unit_price))?Number(x.pricePerUnit??x.price_per_unit??x.unitPrice??x.unit_price):null,unit:x.perUnit||x.unit||x.unitOfMeasure||null,unit_price_text:x.unitPriceText||x.unit_price_text||null,barcode:x.barcode||null,available:x.available??x.inStock??null,product_url:x.productUrl||x.product_url||x.url||null,special_label:x.specialLabel||x.special_label||x.promoText||null,image_url:x.image||x.imageUrl||null};
  }).filter(Boolean);
 }
 async function getDataset(env,datasetId){
@@ -54,7 +54,7 @@ export async function onRequest({request,env}){
  if(!env.APIFY_TOKEN)return reply({detail:"Live pricing is not configured. Add APIFY_TOKEN in Cloudflare Pages."},503);
  const term=(new URL(request.url).searchParams.get("q")||"").trim().replace(/\\s+/g," ");
  if(term.length<2||term.length>80)return reply({detail:"Search term must be between 2 and 80 characters"},422);
- const cacheKey="v2:"+term.toLocaleLowerCase("en-AU");
+ const cacheKey="v3:"+term.toLocaleLowerCase("en-AU");
  const cached=await env.DB.prepare("SELECT payload,fetched_at FROM live_search_cache WHERE query_key=?").bind(cacheKey).first();
  const cacheAge=cached?Date.now()-Date.parse(cached.fetched_at):Infinity;
  const cachedResults=cached?JSON.parse(cached.payload):null;
@@ -64,9 +64,9 @@ export async function onRequest({request,env}){
  const staleResults=cached&&cacheAge<24*60*60*1000?cachedResults:[];
  let upstream;
  try{
-  upstream=await fetch("https://api.apify.com/v2/acts/serenido~au-supermarket-prices/runs?waitForFinish=0&timeout=180&memory=512",{
+  upstream=await fetch("https://api.apify.com/v2/acts/cliqtomedia~au-supermarket-prices/runs?waitForFinish=0&timeout=180&memory=512",{
    method:"POST",headers:{"content-type":"application/json",accept:"application/json",authorization:"Bearer "+env.APIFY_TOKEN},
-   body:JSON.stringify({searchTerms:[term],includeColes:true,includeWoolworths:true,includeAldi:true,maxItemsPerStore:4,sortBy:"unit_price_low"})
+   body:JSON.stringify({searchTerms:[term],stores:["coles","woolworths","aldi"],maxItems:12})
   });
  }catch{return reply({detail:"Live pricing provider could not be reached. Try again shortly."},502);}
  if(!upstream.ok){
@@ -80,7 +80,7 @@ export async function onRequest({request,env}){
  }
  const payload=await upstream.json().catch(()=>null),run=payload?.data||payload;
  if(!run?.id)return reply({detail:"Apify did not return a valid run identifier."},502);
- if(run.status!=="SUCCEEDED")return reply({query:term,run_id:run.id,status:run.status||"RUNNING",source:"Apify Serenido AU Supermarket Prices",results:staleResults,cached:staleResults.length>0,stale:staleResults.length>0,fetched_at:cached?.fetched_at||null},202);
+ if(run.status!=="SUCCEEDED")return reply({query:term,run_id:run.id,status:run.status||"RUNNING",source:"Apify Cliqto Media AU Supermarket Prices",results:staleResults,cached:staleResults.length>0,stale:staleResults.length>0,fetched_at:cached?.fetched_at||null},202);
  if(!run.defaultDatasetId)return reply({detail:"Apify completed without a result dataset."},502);
  const raw=await getDataset(env,run.defaultDatasetId);
  if(!raw)return reply({detail:"Apify finished but its results could not be retrieved."},502);
